@@ -42,6 +42,50 @@ header,#out{border-color:#3a2f17}
 button,input,textarea{border-color:#5a4a26}
 button[aria-pressed=true]{background:#e8c46c;border-color:#e8c46c}
 li{font-family:"Bodoni Moda",Georgia,serif}
+select{font:inherit;color:#fff;background:#000;border:1px solid #5a4a26;border-radius:99px;padding:8px 14px;min-height:44px}
+.row{display:grid;grid-template-columns:72px 80px minmax(0,1fr) 44px;gap:6px;margin-bottom:6px}
+.row input{width:100%;min-width:0;padding:8px;font-size:16px}
+.row button{padding:0}
+#fx{text-align:center;color:#999;padding:14px}
+#fx[hidden]{display:none}
+#fx a{color:#e8c46c}
+#rate{font:22px "Bodoni Moda",Georgia,serif;color:#fff}
+#slide{display:block;width:calc(100% - 40px);max-width:760px;margin:0 auto 16px;height:44px;accent-color:#e8c46c}
+#slide[hidden]{display:none}
+.badge{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:50%;background:linear-gradient(135deg,#f8e7b0,#a9843a);color:#231804;font:600 15px "Bodoni Moda",serif}
+#pick,#list button{display:flex;align-items:center;gap:12px;text-align:left}
+#pick{margin:0 auto;width:min(340px,100%);padding:8px 18px 8px 8px;background:linear-gradient(#171208,#0a0805)}
+#pick:hover{border-color:#e8c46c}
+#pick span:nth-child(2),#list button span:nth-child(2){flex:1;min-width:0}
+#pick small,#list small{display:block;color:#999}
+#sheet{margin:auto;width:min(420px,100%);max-height:min(620px,85vh);padding:16px;background:#0d0b07;color:#fff;border:1px solid #8a6d30;border-radius:28px;box-shadow:0 30px 80px #000}
+#sheet[open]{display:flex;flex-direction:column;gap:12px;animation:rise .22s ease-out}
+#sheet::backdrop{background:rgba(0,0,0,.7);backdrop-filter:blur(4px)}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}}
+#find{width:100%;border-radius:99px;font-size:16px}
+#list{overflow:auto;min-height:0}
+#list button{width:100%;border:0;border-radius:16px;padding:8px}
+#list button:hover,#list button:focus-visible{background:#1d170b}
+#list button[aria-current=true]{background:#2a2110;box-shadow:inset 0 0 0 1px #e8c46c}
+#list button[hidden]{display:none}
+@media(max-width:600px){#sheet{margin:auto 0 0;max-width:100%;width:100%;border-radius:28px 28px 0 0}}
+@media(prefers-reduced-motion:reduce){#sheet[open]{animation:none}}
+#retry[hidden]{display:none}
+.money #big{font-size:clamp(44px,8vw,84px);padding-top:12px;background:linear-gradient(#fff3c9,#c8a152);-webkit-background-clip:text;background-clip:text;color:transparent}
+.money #entry span,.money>p{display:none}
+.money #ruler{margin:0}
+.money #slide{height:36px;margin-bottom:8px}
+.money #nudge{padding-bottom:14px}
+.money #nudge button{min-height:38px}
+.money #out{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%;max-width:900px;margin:0 auto;padding:0 10px 16px;background:none;border:0}
+.money #out div{padding:7px 4px;text-align:center;border:1px solid #3a2f17;border-radius:14px;background:linear-gradient(#17120a,#090705)}
+.money #out div:nth-child(-n+4){grid-column:span 2;padding:12px;border-color:#8a6d30}
+.money #out small{font-size:11px;color:#c8a152}
+.money #out b{display:block;font-size:clamp(14px,2vw,19px);overflow-wrap:anywhere}
+.money #out div:nth-child(-n+4) b{font-size:28px}
+@media(min-width:700px){.money #out{grid-template-columns:repeat(8,minmax(0,1fr))}}
+#fx{padding:12px 8px 0}
+#fxinfo{padding:6px 0 0;font-size:12px}
 </style>
 </head>
 <body>
@@ -51,20 +95,25 @@ li{font-family:"Bodoni Moda",Georgia,serif}
     <button data-m="length" aria-pressed="true">Length</button>
     <button data-m="recipe" aria-pressed="false">Recipe</button>
     <button data-m="time" aria-pressed="false">Time</button>
+    <button data-m="money" aria-pressed="false">Currency</button>
     <button id="snd" aria-pressed="true">Sound</button>
   </nav>
 </header>
+<div id="fx" hidden><select id="base" hidden></select>
+  <button id="pick" type="button" aria-haspopup="dialog"></button>
+  <dialog id="sheet" aria-label="Choose a currency"><input id="find" type="search" placeholder="Search currency" aria-label="Search currency"><div id="list"></div><button id="shut" type="button">Close</button></dialog>
+  <p id="fxinfo" role="status">Loading rates…</p>
+  <button id="retry" type="button" hidden>Try again</button>
+  </div>
 <div id="big" aria-live="polite"></div>
 <label id="entry"><span id="hint"></span><input id="exact"></label>
 <canvas id="ruler" tabindex="0" role="slider" aria-label="Ruler"></canvas>
+<input id="slide" type="range" min="0" max="1000" step="1" aria-label="Amount of money" hidden>
 <div id="nudge"></div>
 <div id="out"></div>
+
 <section id="recipe" hidden>
-  <label>Your ingredients, one per line<textarea id="ing">2 cups flour
-1 1/2 tsp baking powder
-3/4 cup sugar
-2 eggs
-250 ml milk</textarea></label>
+  <div><p>Edit your recipe. It saves on this device.</p><div id="rows"></div><button id="add">+ Add ingredient</button></div>
   <ul id="scaled"></ul>
 </section>
 <p>Drag the ruler, fill the cup or turn the clock. Buttons make fine adjustments.</p>
@@ -75,8 +124,12 @@ const num=(n,d=2)=>(+n.toFixed(d)).toLocaleString('en-US',{maximumFractionDigits
 const M={
  length:{min:0,max:1000,step:.1,px:9,major:10,nudge:[.01,1],unit:['0.01 cm','1 cm'],start:30,type:'number',hint:'Type centimetres',label:v=>num(v,0),big:v=>num(v)+' cm'},
  recipe:{min:.25,max:6,step:.05,px:5,major:20,nudge:[.05,1],unit:['0.05×','1×'],start:1,type:'number',hint:'Type a multiplier',label:v=>num(v)+'×',big:v=>num(v)+'×'},
+ money:{min:0,max:100000000,step:.01,px:1,major:100,nudge:[.05,5],unit:['0.05','5'],start:20,type:'number',hint:'Type an amount',label:v=>v,big:v=>v.toLocaleString('en-CA',{style:'currency',currency:base})},
  time:{min:0,max:1439,step:1,px:6,major:60,nudge:[1,60],unit:['1 min','1 hr'],start:990,type:'time',hint:'Set your time',label:v=>clock(v).replace(':00',''),big:clock}
 };
+const CODES=['CAD','BRL','EUR','MXN','USD','GBP','INR','ARS','COP','CLP','PHP','AUD','JPY','CNY','CHF','HKD','SGD','NZD','AED','SAR','PKR','BDT','LKR','NPR','KRW','THB','MYR','IDR','VND','ZAR','NGN','EGP','TRY','SEK','NOK','DKK','PLN'];
+const names=new Intl.DisplayNames(['en'],{type:'currency'});
+let rates=null, base='CAD', asked=0;
 let mode='length', m=M.length, pos=300, vel=0, drag=null, exact=false, target=null, W=0, last=300, lastTick=0, ac, sound=true;
 const max=()=>(m.max-m.min)/m.step;
 const clamp=p=>mode==='time'?((p%1440)+1440)%1440:Math.max(0,Math.min(max(),p));
@@ -112,6 +165,11 @@ function cards(v){
     return [['Millimetres',num(v*10,1)],['Metres',num(v/100,4)],['Inches',num(inch,3)],['Feet and inches',ft+"' "+num(rest)+'"'],['Yards',num(inch/36,3)]];
   }
   if(mode==='recipe') return [['Double check',v===1?'Original amounts':num(v)+' times the original'],['A serving for 4 becomes',num(4*v)+' servings']];
+  if(mode==='money'){
+    if(!rates) return [['Exchange rates','Not loaded']];
+    return CODES.filter(c=>c!==base&&rates[c]).map(c=>{const r=rates[c]/rates[base];
+      return [c, (v*r).toLocaleString('en-US',{minimumFractionDigits:v*r<10000?2:0,maximumFractionDigits:v*r<1?4:v*r<10000?2:0})]});
+  }
   const d=new Date(); d.setHours(0,Math.round(v),0,0);
   const day=z=>new Date(d.toLocaleDateString('en-US',{timeZone:z}));
   const here=Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -125,13 +183,14 @@ function update(){
   const v=value(), key=mode+v.toFixed(4); if(key===shown) return; shown=key;
   $('big').textContent=m.big(v);
   $('out').innerHTML=cards(v).map(([a,b])=>`<div><small>${a}</small><b>${b}</b></div>`).join('');
-  $('scaled').replaceChildren(...$('ing').value.split('\n').filter(x=>x.trim()).map(x=>{const li=document.createElement('li');li.textContent=scale(x,v);return li}));
+  $('scaled').replaceChildren(...items.filter(r=>r.join('').trim()).map(r=>{const li=document.createElement('li');li.textContent=scale(r.filter(x=>x.trim()).join(' '),v);return li}));
   cv.setAttribute('aria-valuetext',m.big(v));
+  if(mode==='money') $('slide').value=Math.round(Math.sqrt(Math.min(1,v/top_()))*1000);
   if(document.activeElement!==$('exact')) $('exact').value=mode==='time'?String(v/60|0).padStart(2,'0')+':'+String(Math.round(v%60)).padStart(2,'0'):+v.toFixed(2);
 }
 
 /* drawings */
-const height=()=>mode==='length'?190:340;
+const height=()=>mode==='length'?190:mode==='money'?(W<600?220:300):340;
 const serif=(px,style='')=>`${style} ${px}px "Bodoni Moda",Georgia,serif`;
 const line=(x1,y1,x2,y2,w,col)=>{g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
 const ring=(x,y,r,col,w)=>{g.beginPath();g.arc(x,y,r,0,7);if(w){g.strokeStyle=col;g.lineWidth=w;g.stroke()}else{g.fillStyle=col;g.fill()}};
@@ -144,6 +203,7 @@ function draw(){
   g.clearRect(0,0,W,H); g.textBaseline='alphabetic';
   if(mode==='recipe') return cup(c);
   if(mode==='time') return face(c);
+  if(mode==='money') return cash();
   const left=c-pos*m.px, end=left+max()*m.px, ink='#231804';
   g.fillStyle=metal(0,18,0,134); g.fillRect(left-30,18,end-left+60,116);
   for(let y=20;y<132;y+=3) line(left-30,y+.5,end+30,y+.5,.5,y%2?'rgba(255,255,255,.13)':'rgba(60,40,0,.16)');
@@ -152,14 +212,16 @@ function draw(){
   for(let i=Math.max(0,Math.floor(pos-c/m.px)-4);i<=Math.min(max(),Math.ceil(pos+c/m.px)+4);i++){
     const x=left+i*m.px, big=i%10===0;
     line(x,23,x,big?58:i%5?38:48,big?1.2:.7,ink);
-    if(big) g.fillText(num(i/10,0),x,77);
+    if(big) g.fillText(num(i*m.step,0),x,77);
   }
+  if(mode==='length'){
   const inch=2.54/m.step*m.px;
   g.font=serif(13,'italic');
   for(let k=Math.max(0,Math.floor((pos*m.px-c)/inch*16));k<=(pos*m.px+c)/inch*16&&k*inch/16<=end-left;k++){
     const x=left+k*inch/16;
     line(x,129,x,k%16===0?104:k%8===0?110:k%4===0?116:121,.7,ink);
     if(k%16===0) g.fillText(k/16+' in',x,100);
+  }
   }
   g.fillStyle='rgba(255,255,255,.1)'; g.fillRect(c-60,6,120,174);
   g.strokeStyle=metal(c-60,0,c+60,0); g.lineWidth=4; g.strokeRect(c-60,6,120,174);
@@ -226,19 +288,86 @@ function buttons(){
   }));
 }
 
+/* coins and bills */
+const SETS={CAD:[[.05,.1,.25,1,2],[5,10,20,50,100]],USD:[[.01,.05,.1,.25],[1,5,10,20,50,100]],
+  EUR:[[.05,.1,.2,.5,1,2],[5,10,20,50,100]],GBP:[[.05,.1,.2,.5,1,2],[5,10,20,50]],
+  BRL:[[.05,.1,.25,.5,1],[2,5,10,20,50,100]],INR:[[1,2,5],[10,20,50,100,200,500]],MXN:[[.5,1,2,5,10],[20,50,100,200,500]]};
+const SCALE={JPY:100,INR:100,PKR:100,BDT:100,LKR:100,NPR:100,PHP:50,THB:20,KRW:1000,IDR:10000,VND:10000,CLP:1000,COP:1000,ARS:1000,NGN:1000};
+const denoms=()=>SETS[base]||[[.05,.1,.25,.5,1],[5,10,20,50,100]].map(a=>a.map(x=>x*(SCALE[base]||1)));
+const top_=()=>500*(SCALE[base]||1);
+let drops=[], lastMoney=0, spin=0;
+function coin(x,y,rx,ry){
+  g.beginPath(); g.ellipse(x,y+4,rx,ry,0,0,7); g.fillStyle='#5c451c'; g.fill();
+  g.beginPath(); g.ellipse(x,y,rx,ry,0,0,7); g.fillStyle=metal(x-rx,y-ry,x+rx,y+ry); g.fill();
+  g.strokeStyle='#3a2b0c'; g.lineWidth=.8; g.stroke();
+  g.beginPath(); g.ellipse(x,y,rx*.7,ry*.7,0,0,7); g.stroke();
+  if(ry>9){g.fillStyle='#5c451c'; g.font=`600 ${ry*1.1}px "Bodoni Moda",serif`; g.fillText(sign,x,y+1)}
+}
+let sign='$';
+function bundle(x,floor,layers){
+  const w=104, h=40;
+  for(let k=0;k<layers;k++){
+    const y=floor-h-k*4, off=(k*7)%5-2;
+    g.fillStyle=k===layers-1?'#2f7055':k%2?'#1f4a39':'#25563f'; g.strokeStyle='#9fd0b4'; g.lineWidth=.8;
+    g.fillRect(x-w/2+off,y,w,h); g.strokeRect(x-w/2+off,y,w,h);
+    if(k===layers-1){
+      g.strokeRect(x-w/2+off+5,y+5,w-10,h-10);
+      g.beginPath(); g.ellipse(x+off,y+h/2,13,13,0,0,7); g.stroke();
+      g.fillStyle='#e8fff2'; g.font='600 15px "Bodoni Moda",serif'; g.fillText(sign,x+off,y+h/2+1);
+      g.font='italic 9px "Bodoni Moda",serif'; g.fillText(base,x+off-33,y+h/2);
+      g.fillStyle=metal(x+22,y,x+36,y+h); g.fillRect(x+off+23,y,12,h);
+    }
+  }
+}
+function cash(){
+  const v=value(), full=Math.min(1,Math.sqrt(v/top_())), H=height(), k=Math.min(W/420,H/250);
+  sign=symbol(base).slice(0,2);
+  if(v>lastMoney&&drops.length<9) drops.push({x:(Math.random()-.5)*300,y:-20-Math.random()*40,v:0});
+  if(v!==lastMoney) spin=1;
+  lastMoney=v; spin*=.95;
+  g.save(); g.translate(W/2,H); g.scale(k,k); g.textAlign='center'; g.textBaseline='middle';
+  const shade=g.createRadialGradient(0,-30,10,0,-30,220);
+  shade.addColorStop(0,'rgba(232,196,108,.2)'); shade.addColorStop(1,'rgba(232,196,108,0)');
+  g.fillStyle=shade; g.fillRect(-220,-240,440,240);
+  /* bill piles appear one by one as the amount grows */
+  [[0,-70,.12],[-112,-62,.3],[112,-62,.5],[-56,-112,.7],[56,-112,.85]].sort((a,b)=>a[1]-b[1]).forEach(([x,y,from])=>{
+    if(full>=from) bundle(x,y,1+Math.round((full-from)/(1-from)*18));
+  });
+  /* coin piles */
+  [[-172,-30,0],[-134,-20,.05],[-92,-32,.2],[96,-32,.1],[138,-20,.25],[176,-30,.4],[-28,-28,.55],[28,-28,.65]].forEach(([x,y,from],n)=>{
+    const count=v>0&&full>=from?1+Math.round((full-from)*(12+n%3*4)):0;
+    for(let c=0;c<count;c++) coin(x+(c*5+n)%5-2,y-c*5,18,7);
+  });
+  /* falling coins */
+  drops=drops.filter(d=>{d.v+=1.1; d.y+=d.v; coin(d.x,d.y-200,13,5+Math.abs(Math.sin(d.y/18))*8); return d.y<175});
+  /* fallen coins lying in front */
+  if(v>0){
+    const wobble=Math.sin(performance.now()/55)*spin*7;
+    coin(58,-14+wobble*.3,24,11+wobble);
+    g.save(); g.translate(-66,-13); g.rotate(-.35); coin(0,0,19,13); g.restore();
+    if(full>.3) coin(5,-8,21,8);
+  }
+  g.restore(); g.textBaseline='alphabetic';
+}
+$('slide').oninput=e=>{
+  wake(); const small=denoms()[0][0], v=Math.round(top_()*(e.target.value/1000)**2/small)*small;
+  pos=Math.round(v*100); exact=true; vel=0; target=null;
+};
+
 /* motion */
 function go(p){target=clamp(p); if(Math.abs(target-pos)>720&&mode==='time') pos=target; vel=0; exact=false}
 const angle=e=>{const r=cv.getBoundingClientRect(); return Math.atan2(e.clientY-r.top-170,e.clientX-r.left-r.width/2)};
-cv.onpointerdown=e=>{wake(); cv.setPointerCapture(e.pointerId); drag={x:e.clientX,y:e.clientY,a:angle(e),t:e.timeStamp}; vel=0; target=null; exact=false};
+cv.onpointerdown=e=>{if(mode==='money') return; wake(); cv.setPointerCapture(e.pointerId); drag={x:e.clientX,y:e.clientY,a:angle(e),t:e.timeStamp}; vel=0; target=null; exact=false};
 cv.onpointermove=e=>{
   if(!drag) return;
   let turn=angle(e)-drag.a; turn=Math.atan2(Math.sin(turn),Math.cos(turn));
   const d=mode==='time'?turn/(2*Math.PI)*60 : mode==='recipe'?(drag.y-e.clientY)/(270/(m.max/m.step)) : (drag.x-e.clientX)/m.px, dt=Math.max(8,e.timeStamp-drag.t)/1000;
   pos=clamp(pos+d); vel=vel*.4+d/dt*.6; drag={x:e.clientX,y:e.clientY,a:angle(e),t:e.timeStamp};
 };
-cv.onpointerup=cv.onpointercancel=e=>{if(mode!=='length'||drag&&e.timeStamp-drag.t>80) vel=0; drag=null};
-cv.addEventListener('wheel',e=>{e.preventDefault(); wake(); go(Math.round(target??pos)+Math.sign(e.deltaY||e.deltaX))},{passive:false});
+cv.onpointerup=cv.onpointercancel=e=>{if(mode==='recipe'||mode==='time'||drag&&e.timeStamp-drag.t>80) vel=0; drag=null};
+cv.addEventListener('wheel',e=>{if(mode==='money') return; e.preventDefault(); wake(); go(Math.round(target??pos)+Math.sign(e.deltaY||e.deltaX))},{passive:false});
 cv.onkeydown=e=>{
+  if(mode==='money') return;
   const k={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1,PageUp:m.major,PageDown:-m.major}[e.key];
   if(k){e.preventDefault(); wake(); go(Math.round(target??pos)+k)}
 };
@@ -248,17 +377,120 @@ $('exact').onchange=e=>{
   pos=clamp((v-m.min)/m.step); vel=0; target=null; exact=true; shown='';
 };
 function setMode(k){
-  mode=k; m=M[k]; pos=last=(m.start-m.min)/m.step; vel=0; target=null; exact=false; shown='';
+  mode=k; m=M[k]; cv.tabIndex=k==='money'?-1:0; document.body.classList.toggle('money',k==='money'); pos=last=(m.start-m.min)/m.step; vel=0; target=null; exact=false; shown='';
   $('exact').type=m.type; $('exact').step=m.type==='number'?'any':60; $('hint').textContent=m.hint;
-  $('recipe').hidden=k!=='recipe';
+  $('recipe').hidden=k!=='recipe'; $('fx').hidden=k!=='money';
+  $('slide').hidden=k!=='money'; cv.style.touchAction=k==='money'?'pan-y':'none'; cv.style.cursor=k==='money'?'default':'';
+  if(k==='money'){
+    if(Date.now()-asked>=EVERY&&asked) getRates();
+    exact=true; const a=denoms()[0][0], b=denoms()[1][0]; m.nudge=[a,b]; m.unit=[num(a),num(b)]; pos=last=Math.round(top_()*.04*100);
+  }
   buttons(); size();
   document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===k));
 }
 document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{wake(); setMode(b.dataset.m)});
 $('snd').onclick=e=>{wake(); sound=!sound; e.target.setAttribute('aria-pressed',sound)};
-$('ing').oninput=()=>shown='';
+let items=[['2','cups','flour'],['1 1/2','tsp','baking powder'],['3/4','cup','sugar'],['2','','eggs'],['250','ml','milk']];
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+items=load('recipe')||items;
+const changed=()=>{save('recipe',items); shown=''};
+function rows(){
+  $('rows').replaceChildren(...items.map((item,i)=>{
+    const row=document.createElement('div'); row.className='row';
+    ['Amount','Unit','Ingredient'].forEach((label,k)=>{
+      const f=document.createElement('input'); f.value=item[k]; f.placeholder=label; f.setAttribute('aria-label',label);
+      f.oninput=()=>{item[k]=f.value; changed()}; row.append(f);
+    });
+    const x=document.createElement('button'); x.textContent='×'; x.setAttribute('aria-label','Remove ingredient');
+    x.onclick=()=>{items.splice(i,1); changed(); rows()}; row.append(x); return row;
+  }));
+}
+$('add').onclick=()=>{items.push(['','','']); changed(); rows(); $('rows').lastChild.firstChild.focus()};
+rows();
 function size(){const d=devicePixelRatio||1; W=cv.clientWidth; cv.style.height=height()+'px'; cv.width=W*d; cv.height=height()*d; g.setTransform(d,0,0,d,0,0)}
 new ResizeObserver(size).observe(cv);
+
+CODES.forEach(c=>$('base').add(new Option(c+' · '+names.of(c),c)));
+base=load('cashBase')||'CAD'; $('base').value=base;
+$('base').onchange=e=>{base=e.target.value; save('cashBase',base); setMode('money'); headline()};
+const RATES_URL='https://api.frankfurter.dev/v2/rates', EVERY=30*60*1000;
+let previous=null, published='', busy=false;
+const sig=r=>r.toLocaleString('en-US',{maximumSignificantDigits:6});
+const day=d=>new Date(d+'T00:00:00Z').toLocaleDateString(undefined,{timeZone:'UTC',dateStyle:'medium'});
+const when=t=>new Date(t).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
+/* response: [{date:'YYYY-MM-DD', base:'EUR', quote:'CAD', rate:1.5}, ...] */
+function parseRates(rows){
+  const next={EUR:1}; let date='';
+  for(const r of rows){
+    if(r.base!=='EUR'||r.quote==='EUR'||!CODES.includes(r.quote)||!(r.rate>0)) continue;
+    next[r.quote]=r.rate; if(r.date>date) date=r.date;
+  }
+  if(!next.CAD||!next.USD) throw new Error('Unexpected response');
+  return {rates:next,date};
+}
+function headline(){
+  if(!$('rate')) return;
+  if(!rates){$('rate').textContent=''; return}
+  $('rate').textContent='1 '+base+' = '+['BRL','EUR','MXN','USD','CAD'].filter(c=>c!==base&&rates[c]).slice(0,4).map(c=>{
+    const r=rates[c]/rates[base], old=previous&&previous[c]/previous[base];
+    return sig(r)+' '+c+(old&&r>old?' ▲':old&&r<old?' ▼':'');
+  }).join('  ·  ');
+}
+function show(data){
+  if(published!==data.date||!rates) previous=rates;
+  rates=data.rates; published=data.date; shown=''; headline();
+}
+const info=text=>$('fxinfo').textContent=text;
+async function getRates(){
+  if(busy) return;
+  busy=true; asked=Date.now(); $('retry').hidden=true;
+  info(rates?'Refreshing rates…':'Loading rates…');
+  const stop=new AbortController(), timer=setTimeout(()=>stop.abort(),10000);
+  try{
+    const res=await fetch(RATES_URL,{signal:stop.signal});
+    if(!res.ok) throw new Error(res.status);
+    const data=parseRates(await res.json()); data.at=Date.now();
+    save('frankfurter',data); show(data);
+    info('Rates '+day(data.date)+', checked '+new Date(data.at).toLocaleTimeString([],{timeStyle:'short'}));
+  }catch(e){
+    const old=load('frankfurter');
+    if(old){show(old); info('Offline. Rates '+day(old.date))}
+    else info('Rates unavailable');
+    $('retry').hidden=false;
+  }finally{clearTimeout(timer); busy=false}
+}
+$('retry').onclick=getRates;
+{const old=load('frankfurter'); if(old) show(old)}
+
+/* currency picker */
+const symbol=c=>(0).toLocaleString('en',{style:'currency',currency:c,currencyDisplay:'narrowSymbol'}).replace(/[\d.,\s]/g,'');
+const entry=(c,end='')=>`<span class="badge">${symbol(c).slice(0,3)}</span><span>${c}<small>${names.of(c)}</small></span>${end}`;
+function picker(){
+  $('pick').innerHTML=entry(base,'<span aria-hidden="true">▾</span>');
+  $('pick').setAttribute('aria-label','Convert from '+names.of(base)+'. Change currency');
+}
+CODES.forEach(c=>{
+  const b=document.createElement('button'); b.type='button'; b.dataset.code=c; b.innerHTML=entry(c);
+  b.onclick=()=>{$('sheet').close(); $('base').value=c; $('base').onchange({target:$('base')}); picker()};
+  $('list').append(b);
+});
+$('pick').onclick=()=>{
+  $('find').value=''; [...$('list').children].forEach(b=>{b.hidden=false; b.setAttribute('aria-current',b.dataset.code===base)});
+  $('sheet').showModal(); $('list').querySelector('[aria-current=true]').scrollIntoView({block:'center'});
+};
+$('find').oninput=e=>{const q=e.target.value.trim().toLowerCase();
+  [...$('list').children].forEach(b=>b.hidden=!(b.dataset.code+' '+names.of(b.dataset.code)).toLowerCase().includes(q))};
+$('sheet').onkeydown=e=>{
+  const open=[...$('list').children].filter(b=>!b.hidden), i=open.indexOf(document.activeElement);
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault(); open[Math.max(0,Math.min(open.length-1,i+(e.key==='ArrowDown'?1:-1)))]?.focus()}
+  if(e.key==='Enter'&&document.activeElement===$('find')){e.preventDefault(); open[0]?.click()}
+};
+$('shut').onclick=()=>$('sheet').close();
+$('sheet').onclick=e=>{if(e.target===$('sheet')) $('sheet').close()};
+picker();
+getRates(); setInterval(getRates,EVERY);
+addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-asked>=EVERY) getRates()});
 
 setMode('length');
 let prev=0;
